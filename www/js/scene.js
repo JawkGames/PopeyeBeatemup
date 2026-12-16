@@ -42,10 +42,15 @@ const heroHandle = H.popup(null, null, {
   sway: 0.12,
   scale: 1.25,
 });
+let lastStepIdx = 0;
 H.setHero(heroHandle, {
   stride: (walked, speed01) => {
     popeyeDoll.userData.stride(walked, speed01);
-    audio.setWalking(speed01 > 0.12);
+    const stepIdx = Math.floor(walked / 1.55);
+    if (stepIdx > lastStepIdx) {
+      lastStepIdx = stepIdx;
+      audio.playStep();
+    }
   },
   steps: false,
 });
@@ -75,13 +80,14 @@ const enemy = {
 let punchCooldown = 0;
 const audio = createAudio();
 
-// Sound toggle button
+// Sound 3-state toggle button (0: All ON, 1: Music OFF / SFX ON, 2: All OFF)
 const soundBtn = document.getElementById('btn-sound');
+const SOUND_LABELS = ['🔊 Ses + Müzik', '🔉 Sadece Efekt', '🔇 Sessiz'];
 if (soundBtn) {
   soundBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const isMuted = audio.toggleMute();
-    soundBtn.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık';
+    const m = audio.cycleMode();
+    soundBtn.textContent = SOUND_LABELS[m];
   });
 }
 
