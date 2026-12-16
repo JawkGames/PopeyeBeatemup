@@ -1,11 +1,10 @@
-// Papercraft Audio Manager: Crisp Paper Foley (punch/hit/KO) + Nautical Felt-Piano Music
-import { PaperSound } from 'papercraft/lib/paper-sound.js';
+// Papercraft Audio Manager: Real Paper SFX (punch.mp3, ko.mp3, walk.mp3) + Nautical Felt-Piano Music
 import { FeltPianoPlayer } from 'papercraft/lib/paper-music.js';
 
 // Warm nautical storybook score (4-bar loop in D major, sea-shanty lilt)
 const PIRATE_COVE_SCORE = {
   bpm: 96,
-  gain: 0.52,
+  gain: 0.42,
   bars: [
     {
       beats: 4,
@@ -35,12 +34,16 @@ const PIRATE_COVE_SCORE = {
 };
 
 export function createAudio() {
-  const sfx = new PaperSound({ minSpacing: 0.05 });
   const music = new FeltPianoPlayer(PIRATE_COVE_SCORE);
   let ctx = null;
   let unlocked = false;
   let muted = false;
-  let punchBuf = null;
+
+  const buffers = { punch: null, ko: null };
+  const walkEl = new Audio('./sfx/walk.mp3');
+  walkEl.loop = true;
+  walkEl.volume = 0.7;
+  let isWalking = false;
 
   const ensureCtx = () => {
     if (!ctx) {
@@ -51,71 +54,42 @@ export function createAudio() {
     return ctx;
   };
 
-  // Preload user's punch.mp3 into Web Audio buffer for instant zero-latency playback
-  const loadPunchSfx = async () => {
+  const loadBuffer = async (key, url) => {
     try {
-      const res = await fetch('./sfx/punch.mp3');
+      const res = await fetch(url);
       if (!res.ok) return;
       const arr = await res.arrayBuffer();
       const c = ensureCtx();
-      punchBuf = await c.decodeAudioData(arr);
+      buffers[key] = await c.decodeAudioData(arr);
     } catch (_) {}
   };
 
-  const playPunchFile = (gainVal = 0.85, rate = 1.0) => {
+  const playOneShot = (key, url, gainVal = 0.9, rate = 1.0) => {
     const c = ensureCtx();
-    if (punchBuf) {
+    if (buffers[key]) {
       const src = c.createBufferSource();
-      src.buffer = punchBuf;
+      src.buffer = buffers[key];
       src.playbackRate.value = rate;
       const g = c.createGain();
       g.gain.value = gainVal;
       src.connect(g).connect(c.destination);
       src.start(0);
     } else {
-      const a = new Audio('./sfx/punch.mp3');
+      const a = new Audio(url);
       a.volume = Math.min(1, gainVal);
       a.playbackRate = rate;
       a.play().catch(() => {});
     }
   };
 
-  // Filtered noise burst for audible paper-whoosh / cardboard-thud
-  const playNoiseBurst = ({ freq = 600, q = 1.2, dur = 0.11, gain = 0.35, pitchDrop = 0.5 }) => {
-    const c = ensureCtx();
-    const now = c.currentTime;
-    const len = Math.max(1, Math.floor(c.sampleRate * dur));
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const env = Math.pow(1 - i / len, 1.8);
-      d[i] = (Math.random() * 2 - 1) * env;
-    }
-    const src = c.createBufferSource();
-    src.buffer = buf;
-
-    const filt = c.createBiquadFilter();
-    filt.type = 'bandpass';
-    filt.frequency.setValueAtTime(freq, now);
-    filt.frequency.exponentialRampToValueAtTime(Math.max(80, freq * pitchDrop), now + dur);
-    filt.Q.value = q;
-
-    const g = c.createGain();
-    g.gain.setValueAtTime(gain, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    src.connect(filt).connect(g).connect(c.destination);
-    src.start(now);
-  };
-
   const unlock = () => {
     const c = ensureCtx();
     if (!unlocked) {
       unlocked = true;
-      sfx.unlock();
       music.unlock(c);
       if (!muted) music.start();
-      loadPunchSfx();
+      loadBuffer('punch', './sfx/punch.mp3');
+      loadBuffer('ko', './sfx/ko.mp3');
     }
   };
 
@@ -128,24 +102,38 @@ export function createAudio() {
     toggleMute() {
       muted = !muted;
       music.setMuted(muted);
-      if (!muted && unlocked && !music.running) music.start();
+      if (muted) {
+        walkEl.pause();
+      } else if (unlocked) {
+        if (!music.running) music.start();
+        if (isWalking) walkEl.play().catch(() => {});
+      }
       return muted;
+    },
+    setWalking(active) {
+      if (active === isWalking) return;
+      isWalking = active;
+      if (muted || !unlocked) return;
+      if (active) {
+        walkEl.play().catch(() => {});
+      } else {
+        walkEl.pause();
+      }
     },
     punchSwing() {
       if (muted) return;
       unlock();
-      playPunchFile(0.75, 0.96 + Math.random() * 0.08);
+      playOneShot('punch', './sfx/punch.mp3', 0.85, 0.96 + Math.random() * 0.08);
     },
     punchHit() {
       if (muted) return;
       unlock();
-      playPunchFile(1.0, 0.92 + Math.random() * 0.1);
+      playOneShot('punch', './sfx/punch.mp3', 1.0, 0.9 + Math.random() * 0.1);
     },
     enemyKo() {
       if (muted) return;
       unlock();
-      playPunchFile(1.0, 0.84);
-      music.chime([62, 66, 69, 74], { vel: 0.24, step: 0.06 });
+      playOneShot('ko', './sfx/ko.mp3', 1.0, 1.0);
     },
   };
 }

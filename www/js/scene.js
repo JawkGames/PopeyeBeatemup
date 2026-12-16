@@ -42,7 +42,13 @@ const heroHandle = H.popup(null, null, {
   sway: 0.12,
   scale: 1.25,
 });
-H.setHero(heroHandle, { stride: popeyeDoll.userData.stride });
+H.setHero(heroHandle, {
+  stride: (walked, speed01) => {
+    popeyeDoll.userData.stride(walked, speed01);
+    audio.setWalking(speed01 > 0.12);
+  },
+  steps: false,
+});
 
 // 4. Create Pirate Enemy
 const pirateDoll = createPirateEnemy(H);
