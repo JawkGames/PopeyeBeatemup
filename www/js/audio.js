@@ -40,6 +40,7 @@ export function createAudio() {
   let ctx = null;
   let unlocked = false;
   let muted = false;
+  let punchBuf = null;
 
   const ensureCtx = () => {
     if (!ctx) {
@@ -48,6 +49,35 @@ export function createAudio() {
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
+  };
+
+  // Preload user's punch.mp3 into Web Audio buffer for instant zero-latency playback
+  const loadPunchSfx = async () => {
+    try {
+      const res = await fetch('./sfx/punch.mp3');
+      if (!res.ok) return;
+      const arr = await res.arrayBuffer();
+      const c = ensureCtx();
+      punchBuf = await c.decodeAudioData(arr);
+    } catch (_) {}
+  };
+
+  const playPunchFile = (gainVal = 0.85, rate = 1.0) => {
+    const c = ensureCtx();
+    if (punchBuf) {
+      const src = c.createBufferSource();
+      src.buffer = punchBuf;
+      src.playbackRate.value = rate;
+      const g = c.createGain();
+      g.gain.value = gainVal;
+      src.connect(g).connect(c.destination);
+      src.start(0);
+    } else {
+      const a = new Audio('./sfx/punch.mp3');
+      a.volume = Math.min(1, gainVal);
+      a.playbackRate = rate;
+      a.play().catch(() => {});
+    }
   };
 
   // Filtered noise burst for audible paper-whoosh / cardboard-thud
@@ -85,6 +115,7 @@ export function createAudio() {
       sfx.unlock();
       music.unlock(c);
       if (!muted) music.start();
+      loadPunchSfx();
     }
   };
 
@@ -103,20 +134,17 @@ export function createAudio() {
     punchSwing() {
       if (muted) return;
       unlock();
-      sfx.flap({ size: 0.45, up: true, pan: 0, distance: 0 });
-      playNoiseBurst({ freq: 900, q: 1.4, dur: 0.09, gain: 0.28, pitchDrop: 0.4 });
+      playPunchFile(0.75, 0.96 + Math.random() * 0.08);
     },
     punchHit() {
       if (muted) return;
       unlock();
-      sfx.flap({ size: 1.0, up: false, pan: 0, distance: 0 });
-      playNoiseBurst({ freq: 280, q: 0.9, dur: 0.14, gain: 0.55, pitchDrop: 0.3 });
+      playPunchFile(1.0, 0.92 + Math.random() * 0.1);
     },
     enemyKo() {
       if (muted) return;
       unlock();
-      sfx.flap({ size: 1.3, up: false, pan: 0, distance: 0 });
-      playNoiseBurst({ freq: 200, q: 0.8, dur: 0.22, gain: 0.65, pitchDrop: 0.25 });
+      playPunchFile(1.0, 0.84);
       music.chime([62, 66, 69, 74], { vel: 0.24, step: 0.06 });
     },
   };
