@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Popeye Papercraft Beat 'Em Up</title>
+<title>Popeye Claymation Beat 'Em Up</title>
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -84,7 +84,8 @@
 </style>
 <script type="importmap">{
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/",
     "papercraft/": "./js/"
   }
 }</script>
@@ -111,6 +112,12 @@
 
   <button class="btn-punch" id="btn-punch" type="button">YUMRUK</button>
 
-  <script type="module" src="./js/scene.js"></script>
+  <script type="module">
+    import { mountStage } from './js/clay/stage/stage.js';
+    const q = new URLSearchParams(location.search);
+    mountStage({ scene: './js/clay-scene.js', params: q }).catch((err) => {
+      console.error('Clay stage failed:', err);
+    });
+  </script>
 </body>
 </html>

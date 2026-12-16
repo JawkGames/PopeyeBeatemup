@@ -1,5 +1,5 @@
 // Popeye Papercraft Beat 'Em Up — Game Configuration & Palette
-export const VERSION = '0.1.8';
+export const VERSION = '0.2.0-clay';
 
 export const PALETTE = {
   // Ground & Beach
